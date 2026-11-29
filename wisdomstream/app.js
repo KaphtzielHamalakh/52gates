@@ -4,6 +4,23 @@ const STORE='stillwater-notebook-v1', batch=10;
 const attrs={feed:'<path d="M3 5h18M3 12h18M3 19h18"/>',book:'<path d="M4 5h7a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4zM14 8a3 3 0 0 1 3-3h3v13h-3a3 3 0 0 0-3 3"/>',save:'<path d="M6 4h12v17l-6-4-6 4z"/>',share:'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',spark:'<path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4Z"/>', pin:'<path d="m13 3 8 8-3 1-3 5-3-1-5 5-1-1 5-5-1-3 5-3z"/>',pen:'<path d="m4 16 12-12 4 4L8 20H4zM14 6l4 4"/>'};
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+attrs[k]+'</svg>';
 function el(tag,cls,t){const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n;}
+// These assets are served by the original Stillwater library. Keep existing cards and credits.
+const legacyArtFiles=new Set(["hevajra.jpg","mandala.svg","ripples.svg","artwork/met-37823.jpg","artwork/cma-154073.jpg","artwork/cma-153760.jpg","artwork/met-53205.jpg","artwork/cma-154395.jpg","artwork/cma-147569.jpg","artwork/cma-149682.jpg","artwork/cma-153737.jpg"]);
+function makeArtwork(c,cls,lazy=false){
+ const img=el('img',cls);
+ img.alt=c.alt||c.source;
+ if(lazy)img.loading='lazy';
+ img.addEventListener('error',()=>{
+   const fallback=el('p','sw-muted artwork-unavailable','Artwork couldn’t load.');
+   if(c.url){const source=el('a',null,'View at the source');source.href=c.url;fallback.append(' ',source);}
+   fallback.style.padding='.55rem .85rem';
+   img.replaceWith(fallback);
+ },{once:true});
+ img.src=legacyArtFiles.has(c.art)
+   ? new URL(c.art,'https://kaphtziel.com/stillwater/').href
+   : new URL(c.art,document.baseURI).href;
+ return img;
+}
 function btn(label,cls,act,k){const n=el('button',cls);n.type='button';if(k)n.innerHTML=icon(k);n.append(document.createTextNode(label));n.addEventListener('click',act);return n;}
 let scrollMore, readingObserver;
 const PROGRESS='stillwater-feed-position-v1';
@@ -86,7 +103,7 @@ function card(c,mode='feed'){
  const avatar=el('span','avatar',glyph(c.group));avatar.setAttribute('aria-hidden','true');
  const name=el('div','post-author');name.append(el('strong',null,c.author),el('span',null,c.group+' · '+c.kind));
  head.append(avatar,name);n.append(head);
- if(c.art){const img=el('img','artwork');img.src='./'+c.art;img.alt=c.alt||c.source;img.loading='lazy';n.append(img);}
+ if(c.art)n.append(makeArtwork(c,'artwork',true));
  const passage=el(c.kind==='Public-domain verse'||c.kind==='English rendering'||c.kind==='Original rendering'||c.kind==='Historical excerpt'?'blockquote':'p','passage',c.text);
  if(c.art)n.append(passage);else{const tile=el('div','quote-tile');tile.append(passage);n.append(tile);}
  const inner=el('div','card-inner');
@@ -199,7 +216,7 @@ function sitWith(c){
  const data=window.StillwaterPracticeData||{}, practices=data.practices||[], tracks=data.tracks||[];
  const part=el('section','sw-sit'), still=el('div','sw-still'+(c.art?' sw-sit-art':''));
  if(!c.art){const lotus=el('img','sw-lotus');lotus.src='./quiet-lotus.svg?v=1';lotus.alt='';lotus.width=700;lotus.height=280;still.append(lotus);}
- if(c.art){const img=el('img');img.src=new URL(c.art,document.baseURI);img.alt=c.alt||c.source;still.append(img);}
+ if(c.art)still.append(makeArtwork(c));
  still.append(el('blockquote','passage',c.text),el('p','sw-muted',c.author+' · '+c.source));part.append(still);
  if(!practices.length){part.append(el('p',null,'Try a quiet minute with this passage. Read slowly and notice which words stay with you.'));dialog('Sit with this',part);return;}
  const settings=el('div','sw-setup'), practice=el('select'), track=el('select'), pl=el('label',null,'Practice'), tl=el('label',null,'Background audio');
