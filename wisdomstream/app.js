@@ -6,6 +6,7 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="c
 function el(tag,cls,t){const n=document.createElement(tag);if(cls)n.className=cls;if(t!==undefined)n.textContent=t;return n;}
 // These assets are served by the original Stillwater library. Keep existing cards and credits.
 const legacyArtFiles=new Set(["hevajra.jpg","mandala.svg","ripples.svg","artwork/met-37823.jpg","artwork/cma-154073.jpg","artwork/cma-153760.jpg","artwork/met-53205.jpg","artwork/cma-154395.jpg","artwork/cma-147569.jpg","artwork/cma-149682.jpg","artwork/cma-153737.jpg"]);
+const museumImageHosts=new Set(['openaccess-cdn.clevelandart.org','images.metmuseum.org','api.digitale-sammlungen.de','ilanot.info']);
 function makeArtwork(c,cls,lazy=false){
  const img=el('img',cls);
  img.alt=c.alt||c.source;
@@ -16,9 +17,24 @@ function makeArtwork(c,cls,lazy=false){
    fallback.style.padding='.55rem .85rem';
    img.replaceWith(fallback);
  },{once:true});
- img.src=legacyArtFiles.has(c.art)
-   ? new URL(c.art,'https://kaphtziel.com/stillwater/').href
-   : new URL(c.art,document.baseURI).href;
+ if(c.width&&c.height){
+   img.width=c.width;img.height=c.height;
+   img.style.height='auto';img.style.maxHeight='min(120vw, 36rem)';
+   img.style.maxWidth='100%';img.style.objectFit='contain';
+ }
+ if(c.inlineSvg){
+   // Studio art is prebuilt, bundled markup, rendered only as an image.
+   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(c.inlineSvg);
+ }else if(c.imageURL){
+   const url=new URL(c.imageURL);
+   if(url.protocol==='https:'&&museumImageHosts.has(url.hostname)){
+     img.referrerPolicy='no-referrer';img.src=url.href;
+   }else{queueMicrotask(()=>img.dispatchEvent(new Event('error')));}
+ }else{
+   img.src=legacyArtFiles.has(c.art)
+     ? new URL(c.art,'https://kaphtziel.com/stillwater/').href
+     : new URL(c.art,document.baseURI).href;
+ }
  return img;
 }
 function btn(label,cls,act,k){const n=el('button',cls);n.type='button';if(k)n.innerHTML=icon(k);n.append(document.createTextNode(label));n.addEventListener('click',act);return n;}
@@ -93,7 +109,7 @@ function remove(c){if(shelf[c.id]?.note){const part=document.createDocumentFragm
 function removeNow(c){change(()=>delete shelf[c.id],'Removed from notebook');}
 function syncButtons(){for(const b of document.querySelectorAll('[data-save]')){const on=Object.hasOwn(shelf,b.dataset.save);b.classList.toggle('saved',on);b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'Saved':'Save';}$('tabNotes').querySelector('span').textContent=count()?'Notebook · '+count():'Notebook';}
 function key(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
-function matches(c,q,note=''){return key([c.group,c.author,c.source,c.text,c.kind,note].join(' ')).includes(key(q));}
+function matches(c,q,note=''){return key([c.group,c.author,c.source,c.text,c.kind,c.credit,note].join(' ')).includes(key(q));}
 function filtered(){return C.filter(c=>(group==='All'||group===c.group)&&matches(c,$('feedSearch').value));}
 const glyphs={'All':'≋','Mishnah':'מ','Talmud':'ת','Kabbalah':'✡','Mussar':'מ','Early Buddhism':'◉','Mahāyāna':'✺','Tibetan Buddhism':'❖','Zen':'◯','Sufism':'☾','Vedanta':'ॐ','Poetry':'✒','Modern thinkers':'✦','Looking':'⊙'};
 function glyph(type){return glyphs[type]||'•';}
@@ -118,21 +134,21 @@ function card(c,mode='feed'){
    const anchor=el('a','source-link');anchor.href=c.url;anchor.target='_blank';anchor.rel='noopener noreferrer';
    anchor.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m10 14 4-4m-7 2-2 2a3.5 3.5 0 0 0 5 5l3-3m-2-8 3-3a3.5 3.5 0 0 1 5 5l-2 2"/></svg>';
    const host=new URL(c.url).hostname.replace(/^www[.]/,'');
-   anchor.append(el('span',null,'Read source'),el('small',null,host));inner.append(anchor);
+   anchor.append(el('span',null,(c.art||c.kind==='Manuscript source')?'View source':'Read source'),el('small',null,host));inner.append(anchor);
  }
  if(mode==='notes'&&shelf[c.id]?.note)inner.append(el('p','note-preview sw-lines',shelf[c.id].note));
  if(mode==='notes'&&shelf[c.id]?.history?.length){const details=el('details','sw-history');details.append(el('summary',null,'Earlier reflections'));for(const h of shelf[c.id].history){details.append(el('p','sw-date',new Date(h.at).toLocaleDateString()),el('p','sw-lines',h.note));}inner.append(details);}
  n.append(inner);return n;
 }
-function renderFilters(){const n=$('filters');for(const type of ['All',...new Set(catalog.map(c=>c.group))]){const b=btn('','chip',()=>{group=type;limit=batch;syncFilters();renderFeed();});b.dataset.group=type;
+function renderFilters(){const n=$('filters');for(const type of ['All','Looking',...new Set(catalog.map(c=>c.group).filter(g=>g!=='Looking'))]){const b=btn('','chip',()=>{group=type;limit=batch;syncFilters();renderFeed();});b.dataset.group=type;
  const mark=el('span','filter-mark',glyph(type));mark.setAttribute('aria-hidden','true');
- b.append(mark,el('span','filter-name',type==='All'?'For you':type));n.append(b);}syncFilters();}
+ b.append(mark,el('span','filter-name',type==='All'?'For you':type==='Looking'?'Art':type));n.append(b);}syncFilters();}
 function syncFilters(){for(const b of $('filters').children)b.setAttribute('aria-pressed',String(group===b.dataset.group));}
 function renderFeed({append=false}={}){
  const list=filtered(), root=$('feed'), end=$('feedEnd');scrollMore?.disconnect();if(!append){readingObserver?.disconnect();root.replaceChildren();}showResume();
  const existing=append?root.children.length:0;
  const fresh=list.slice(existing,limit).map(c=>card(c));root.append(...fresh);watchReading(fresh);
- $('feedLabel').textContent=(group==='All'?'Your feed':group);$('surprise').disabled=!list.length;
+ $('feedLabel').textContent=(group==='All'?'Your feed':group==='Looking'?'Art':group);$('surprise').disabled=!list.length;
  end.replaceChildren();
  if(!list.length){end.append(el('p',null,'Nothing matches that search. Try another word or tradition.'));return;}
  if(limit<list.length){const more=btn('Keep scrolling','small secondary',()=>{const next=list[limit];limit+=batch;renderFeed({append:true});focusCard(next.id);});end.append(more);if(typeof IntersectionObserver==='function'){scrollMore=new IntersectionObserver(entries=>{if(tab==='feed'&&entries.some(entry=>entry.isIntersecting)){limit+=batch;renderFeed({append:true});}},{rootMargin:'160px'});scrollMore.observe(more);}}
@@ -190,7 +206,7 @@ function promptImport(){
  const f=el('form'), l=el('label',null,'Paste the card code, link, or shared message.'), t=el('input'), msg=el('p'), b=el('button','small primary','Add to notebook');l.htmlFor='shareInput';t.id='shareInput';t.type='text';t.autocapitalize='none';t.placeholder='SW-tarfon';b.type='submit';msg.setAttribute('role','status');f.append(l,t,b,msg);
  f.addEventListener('submit',ev=>{ev.preventDefault();const c=parseCode(t.value);if(!c){msg.textContent='That card code isn’t in this version of Wisdom Stream.';return;} $('modal').close();keep(c);});dialog('Add a shared card',f);t.focus();
 }
-function openShared(){if(!location.hash.startsWith('#card='))return;const c=parseCode(location.hash);if(!c)return;const part=el('div');part.append(el('blockquote','passage',c.text),el('p',null,c.kind+' · '+c.author+' · '+c.source),btn('Save to notebook','small primary',()=>{$('modal').close();keep(c);switchTab('notes');},'save'));part.append(btn('Reflect','small secondary',()=>editNote(c),'pen'),btn('Sit with this','small secondary',()=>sitWith(c),'spark'),btn('Follow the thread','small secondary',()=>followThread(c)));dialog('A shared passage',part);}
+function openShared(){if(!location.hash.startsWith('#card='))return;const c=parseCode(location.hash);if(!c)return;const part=el('div');if(c.art)part.append(makeArtwork(c,'artwork'));part.append(el('blockquote','passage',c.text),el('p',null,c.kind+' · '+c.author+' · '+c.source),btn('Save to notebook','small primary',()=>{$('modal').close();keep(c);switchTab('notes');},'save'));part.append(btn('Reflect','small secondary',()=>editNote(c),'pen'),btn('Sit with this','small secondary',()=>sitWith(c),'spark'),btn('Follow the thread','small secondary',()=>followThread(c)));dialog(c.art?'Shared artwork':'A shared passage',part);}
 function exportBackup(){
  const blob=new Blob([JSON.stringify({app:'Stillwater',version:1,entries:shelf},null,2)],{type:'application/json'}), url=URL.createObjectURL(blob), a=el('a');
  a.href=url;a.download='Wisdom-Stream-notebook-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Notebook backup created');
