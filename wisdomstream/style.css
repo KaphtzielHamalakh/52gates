@@ -70,3 +70,7 @@ body{background:#eef0f3}.top{background:#fffffff7;border-color:#dfe3e9}.top-inne
 .video-controls .small,.video-cover .small{display:inline-flex;padding:.5rem .7rem;align-items:center;color:#fff;background:#253730;border:1px solid #a2bead;text-decoration:none}
 .video-slot [hidden]{display:none}
 @media(max-width:245px){.video-stage{min-width:200px}}
+
+#surprise{min-height:44px;text-transform:none;letter-spacing:normal}
+.random-gate .card{margin:0}
+.random-gate-next{margin-top:1rem}
