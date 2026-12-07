@@ -137,7 +137,7 @@ function videoCard(c,live){
  return slot;
 }
 
-let remainingVideoIDs=[];
+let remainingVideoIDs=[], lastMixedVideo;
 const VIDEO_SPACING=6;
 function mixLibrary(ordered){
  const readings=ordered.filter(c=>!c.video), videos=ordered.filter(c=>c.video);
@@ -145,26 +145,37 @@ function mixLibrary(ordered){
  if(!readings.length)return videos;
  const active=new Map(videos.map(c=>[c.id,c]));
  remainingVideoIDs=remainingVideoIDs.filter(id=>active.has(id));
- const used=new Set(), result=[];
+ const result=[];
  for(let i=0;i<readings.length;i++){
    result.push(readings[i]);
-   if((i+1)%VIDEO_SPACING!==0||used.size>=videos.length)continue;
-   if(!remainingVideoIDs.length)remainingVideoIDs=shuffled(videos).map(c=>c.id);
-   let video;
-   for(let n=0;n<videos.length*2;n++){
-    if(!remainingVideoIDs.length)remainingVideoIDs=shuffled(videos).map(c=>c.id);
-    const id=remainingVideoIDs.shift();
-    if(!used.has(id)){video=active.get(id);break;}
-    // Keep already-shown entries in the queue for the next pass.
-    remainingVideoIDs.push(id);
-    if(remainingVideoIDs.every(x=>used.has(x))){
-     const rest=shuffled(videos.filter(c=>!used.has(c.id)));
-     if(rest.length)remainingVideoIDs.unshift(...rest.map(c=>c.id));
-    }
+   if((i+1)%VIDEO_SPACING!==0)continue;
+   if(!remainingVideoIDs.length){
+    remainingVideoIDs=shuffled(videos).map(c=>c.id);
+    if(remainingVideoIDs.length>1&&remainingVideoIDs[0]===lastMixedVideo)
+     [remainingVideoIDs[0],remainingVideoIDs[1]]=[remainingVideoIDs[1],remainingVideoIDs[0]];
    }
-   if(video){used.add(video.id);result.push(video);}
+   const id=remainingVideoIDs.shift();lastMixedVideo=id;result.push(active.get(id));
  }
  return result;
+}
+function balanceCatalog(items){
+ const art=[], video=[], byGroup=new Map();
+ for(const c of items){
+  if(c.art){art.push(c);continue;}
+  if(c.video){video.push(c);continue;}
+  if(!byGroup.has(c.group))byGroup.set(c.group,[]);
+  byGroup.get(c.group).push(c);
+ }
+ const queues=[...byGroup.values()], result=[];
+ let read=0;
+ while(queues.length){
+  for(let i=queues.length-1;i>=0;i--){
+    result.push(queues[i].pop());
+    if(++read%4===0&&art.length)result.push(art.pop());
+    if(!queues[i].length)queues.splice(i,1);
+  }
+ }
+ return result.concat(art,video);
 }
 async function refreshVideoLibrary(){
  const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),5500);
@@ -229,7 +240,7 @@ function makeArtwork(c,cls,lazy=false){
 function btn(label,cls,act,k){const n=el('button',cls);n.type='button';if(k)n.innerHTML=icon(k);n.append(document.createTextNode(label));n.addEventListener('click',act);return n;}
 let scrollMore, readingObserver, feedFrame=0, cycleOrder=[], cycleIndex=0;
 const PROGRESS='stillwater-feed-position-v1';
-let lastRead='';
+let lastRead='', readingOrder=null;
 try{lastRead=localStorage.getItem(PROGRESS)||'';}catch(e){}
 const resumeId=lastRead;
 const ORDER='stillwater-feed-order-v1', RESUME_ORDER='stillwater-resume-order-v1';
@@ -246,7 +257,7 @@ function rememberOrder(order,storageKey=ORDER){
 }
 function freshOrder(exclude){
  const recent=new Set(exclude.slice(0,batch));
- return mixLibrary([...shuffled(catalog.filter(c=>!recent.has(c.id))),...shuffled(catalog.filter(c=>recent.has(c.id)))]);
+ return mixLibrary([...balanceCatalog(shuffled(catalog.filter(c=>!recent.has(c.id)))),...shuffled(catalog.filter(c=>recent.has(c.id)))]);
 }
 const previous=previousOrder(ORDER);
 const resumeOrder=previousOrder(RESUME_ORDER);
@@ -260,9 +271,9 @@ function showResume(){
  const row=$('feedResume'), next=byId.get(resumeId);
  row.replaceChildren();row.hidden=group!=='All'||!!$('feedSearch').value.trim();$('todayGate').hidden=row.hidden;
  if(row.hidden)return;
- const daily=$('todayGate'), start=btn('Read today’s passage','small primary',()=>{const i=C.findIndex(c=>c.id===today.id);if(i>=limit){limit=i+1;renderFeed({append:true});}focusCard(today.id);});
+ const daily=$('todayGate'), start=btn('Read today’s passage','small primary',()=>{if(today)showGateCard(today,'Today’s passage');});
  const now=new Date(), day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
- const today=catalog.filter(c=>!c.art&&!c.video)[day % catalog.filter(c=>!c.art&&!c.video).length];
+ const candidates=gateCandidates();const today=candidates[day%candidates.length];
  daily.replaceChildren(el('strong',null,'One quiet moment'),el('p',null,'A passage for today, or pick up where you left off.'),start);
 
  row.append(btn('Fresh mix','small secondary',()=>{
@@ -271,9 +282,10 @@ function showResume(){
    $('feedResume').querySelector('button')?.focus({preventScroll:true});
  }));
  if(next)row.append(btn('Continue where you left off','small secondary',()=>{
-   if(resumeOrder.length){C=restoreOrder(resumeOrder);rememberOrder(C);}
+   if(resumeOrder.length)C=restoreOrder(resumeOrder);
    const i=C.findIndex(c=>c.id===resumeId);
-   limit=Math.min(C.length,Math.max(batch,Math.ceil((i+1)/batch)*batch));
+   if(i>=batch)C=[...C.slice(i),...C.slice(0,i)];
+   rememberOrder(C);limit=Math.min(C.length,batch);
    renderFeed();
    focusCard(resumeId);
  }));
@@ -284,9 +296,9 @@ function watchReading(cards){
    if(tab!=='feed'||group!=='All'||$('feedSearch').value.trim())return;
    const candidates=entries.filter(e=>e.isIntersecting && e.intersectionRatio>=.62);
    if(!candidates.length || window.scrollY<150)return;
-   const id=candidates.at(-1).target.dataset.card;
+   const id=candidates.at(-1).target.dataset.card;if(byId.get(id)?.video)return;
    if(id===lastRead)return;
-   lastRead=id;try{localStorage.setItem(PROGRESS,id);rememberOrder(C,RESUME_ORDER);}catch(e){}
+   lastRead=id;try{localStorage.setItem(PROGRESS,id);if(readingOrder!==C){rememberOrder(C,RESUME_ORDER);readingOrder=C;}}catch(e){}
  },{threshold:[.62]});
  for(const n of cards)readingObserver.observe(n);
 }
@@ -304,7 +316,13 @@ function removeNow(c){change(()=>delete shelf[c.id],'Removed from notebook');}
 function syncButtons(){for(const b of document.querySelectorAll('[data-save]')){const on=Object.hasOwn(shelf,b.dataset.save);b.classList.toggle('saved',on);b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=on?'Saved':'Save';}$('tabNotes').querySelector('span').textContent=count()?'Notebook · '+count():'Notebook';}
 function key(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
 function matches(c,q,note=''){return key([c.group,c.author,c.source,c.text,c.kind,c.credit,note].join(' ')).includes(key(q));}
-function filtered(){const q=$('feedSearch').value;return (group==='All'&&!q.trim()?C:catalog).filter(c=>(group==='All'||group===c.group)&&matches(c,q));}
+let lastFilter;
+function filtered(){
+ const q=$('feedSearch').value, base=group==='All'&&!q.trim()?C:catalog;
+ if(lastFilter?.base===base&&lastFilter.group===group&&lastFilter.q===q)return lastFilter.result;
+ const result=!q.trim()&&group==='All'?base:base.filter(c=>(group==='All'||group===c.group)&&(!q.trim()||matches(c,q)));
+ lastFilter={base,group,q,result};return result;
+}
 const glyphs={'All':'≋','Mishnah':'מ','Talmud':'ת','Kabbalah':'✡','Mussar':'מ','Early Buddhism':'◉','Mahāyāna':'✺','Tibetan Buddhism':'❖','Zen':'◯','Sufism':'☾','Vedanta':'ॐ','Poetry':'✒','Modern thinkers':'✦','Looking':'⊙'};
 function glyph(type){return glyphs[type]||'•';}
 function card(c,mode='feed'){
@@ -348,7 +366,7 @@ function nextCycleBatch(){
   const last=prev.at(-1)?.id;
   if(group==='All'){
    const avoid=new Set(prev.slice(-batch).map(c=>c.id));
-   cycleOrder=mixLibrary([...shuffled(pool.filter(c=>!avoid.has(c.id))),...shuffled(pool.filter(c=>avoid.has(c.id)))]);
+   cycleOrder=mixLibrary([...balanceCatalog(shuffled(pool.filter(c=>!avoid.has(c.id)))),...shuffled(pool.filter(c=>avoid.has(c.id)))]);
   }else{
    cycleOrder=shuffled(pool);
   }
@@ -424,9 +442,12 @@ try{
  if(Array.isArray(state.seen))gateSeen=new Set(state.seen.filter(id=>typeof id==='string'));
  if(typeof state.last==='string')lastGate=state.last;
 }catch{}
+let gateSource=null,gatePool=[];
 function gateCandidates(){
+ if(gateSource===catalog)return gatePool;
+ gateSource=catalog;
  const unique=new Set();
- return catalog.filter(c=>{
+ return gatePool=catalog.filter(c=>{
    if(c.art||c.video||typeof c.text!=='string')return false;
    const key=c.text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
    if(!key||unique.has(key))return false;
@@ -443,14 +464,14 @@ function drawGate(){
  try{localStorage.setItem(GATE_HISTORY,JSON.stringify({seen:[...gateSeen],last:lastGate}));}catch{}
  return choice;
 }
-function openRandomGate(){
- const c=drawGate();if(!c)return;
+function openRandomGate(){const c=drawGate();if(c)showGateCard(c,'A passage for this moment',true);}
+function showGateCard(c,title,another=false){
  const part=el('div','random-gate');
  const passage=card(c,'gate');
  const next=btn('Open another gate','small secondary',openRandomGate);
  part.append(passage,el('div','row random-gate-next'));
- part.lastElementChild.append(next);
- dialog('A passage for this moment',part);
+ if(another)part.lastElementChild.append(next);
+ dialog(title,part);
  syncButtons();passage.focus({preventScroll:true});
 }
 function dialog(title,part){stopSit?.();stopSit=null;$('dialogTitle').textContent=title;$('dialogBody').replaceChildren(part);if(!$('modal').open)$('modal').showModal();}

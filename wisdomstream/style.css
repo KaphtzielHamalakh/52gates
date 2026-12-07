@@ -74,3 +74,5 @@ body{background:#eef0f3}.top{background:#fffffff7;border-color:#dfe3e9}.top-inne
 #surprise{min-height:44px;text-transform:none;letter-spacing:normal}
 .random-gate .card{margin:0}
 .random-gate-next{margin-top:1rem}
+
+.card .passage{white-space:pre-line}
