@@ -76,3 +76,8 @@ body{background:#eef0f3}.top{background:#fffffff7;border-color:#dfe3e9}.top-inne
 .random-gate-next{margin-top:1rem}
 
 .card .passage{white-space:pre-line}
+
+/* Keep full tradition names inside each horizontally scrolling filter. */
+.chips{scroll-padding-inline:.7rem}
+.chips .chip{box-sizing:border-box;flex:0 0 auto;inline-size:max-content;min-inline-size:4.2rem;max-inline-size:min(13rem,65vw);padding-inline:.45rem;grid-template-columns:minmax(0,1fr)}
+.chips .filter-name{min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}
