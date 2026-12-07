@@ -43,3 +43,30 @@ body{background:#eef0f3}.top{background:#fffffff7;border-color:#dfe3e9}.top-inne
 
 /* 52 Gates identity */
 .brand{line-height:1.05;letter-spacing:-.035em}.brand small{font-size:.57rem;letter-spacing:.16em;color:#525b53;line-height:1.3}.brand img{width:37px;height:37px;flex:none;border:1px solid #e3ddcb;border-radius:9px}
+
+
+.sw-daily{padding:1rem 1.15rem;margin:.8rem 0;border:1px solid #cdd9d0;border-radius:1rem;background:#e6eee8;color:#22382b}
+.sw-daily p{margin:.35rem 0 .8rem}
+.native-wisdom footer nav button{min-width:0;padding-left:.35rem;padding-right:.35rem}
+#tabListen[hidden]{display:none}
+
+/* Invisible sentinel for automatic feed pagination. */
+#feedEnd:not([hidden]):empty{min-height:2px;padding:0;margin:0;pointer-events:none;}
+
+
+/* One video stage per card; the YouTube controls stay unobstructed. */
+.video-slot{margin:0;background:#142522;color:#f3f1e7}
+.video-stage{display:grid;position:relative;isolation:isolate;min-height:200px;aspect-ratio:16/9;overflow:hidden;background:#142522}
+.video-stage>*{grid-area:1/1;min-width:0;min-height:0}
+.video-poster,.video-player-host,.video-player-host iframe{width:100%;height:100%;display:block}
+.video-poster{position:absolute;inset:0;object-fit:cover}
+.video-player-host{position:absolute;inset:0;visibility:hidden}
+.video-active .video-player-host{visibility:visible;z-index:2}
+.video-cover{align-self:end;justify-self:start;padding:12px;z-index:1}
+.video-active .video-cover{visibility:hidden}
+.video-player-host iframe{border:0}
+.video-controls{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:.55rem .68rem;min-height:45px}
+.video-message{margin-right:auto;flex:1;font-size:.83rem}
+.video-controls .small,.video-cover .small{display:inline-flex;padding:.5rem .7rem;align-items:center;color:#fff;background:#253730;border:1px solid #a2bead;text-decoration:none}
+.video-slot [hidden]{display:none}
+@media(max-width:245px){.video-stage{min-width:200px}}
