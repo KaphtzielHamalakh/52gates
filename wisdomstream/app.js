@@ -1,9 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
 
-const VIDEO_CACHE='wisdom-video-catalog-v1';
+const VIDEO_CACHE='wisdom-video-catalog-v2';
+const VIDEO_PAGE_SIZE=200, VIDEO_CATALOG_CAP=5000;
 function validatedVideos(input){
- if(!Array.isArray(input)||input.length>250)return null;
+ if(!Array.isArray(input)||input.length>VIDEO_CATALOG_CAP)return null;
  const seen=new Set(), keep=[];
  for(const r of input){
   if(!r||typeof r.video_id!=='string'||!/^[A-Za-z0-9_-]{11}$/.test(r.video_id))return null;
@@ -178,12 +179,21 @@ function balanceCatalog(items){
  return result.concat(art,video);
 }
 async function refreshVideoLibrary(){
- const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),5500);
+ const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),15000);
  try{
-  const endpoint="https://hbzfcpuvolezsilokyev.supabase.co/rest/v1/wisdom_video_library?select=video_id,title,teacher,tradition,publisher,publisher_url&enabled=eq.true&order=video_id.asc&limit=250";
-  const response=await fetch(endpoint,{headers:{apikey:"sb_publishable_jzVbSVZYJrukjwLALkOg9g_UiqNhZVf"},credentials:'omit',cache:'no-store',signal:controller.signal});
-  if(!response.ok)return;
-  const raw=await response.json(), incoming=validatedVideos(raw);
+  const endpoint="https://hbzfcpuvolezsilokyev.supabase.co/rest/v1/wisdom_video_library?select=video_id,title,teacher,tradition,publisher,publisher_url&enabled=eq.true&order=video_id.asc";
+  const raw=[];
+  let complete=false;
+  for(let offset=0;offset<=VIDEO_CATALOG_CAP;offset+=VIDEO_PAGE_SIZE){
+   const response=await fetch(endpoint+"&limit="+VIDEO_PAGE_SIZE+"&offset="+offset,{headers:{apikey:"sb_publishable_jzVbSVZYJrukjwLALkOg9g_UiqNhZVf"},credentials:'omit',cache:'no-store',signal:controller.signal});
+   if(!response.ok)return;
+   const page=await response.json();
+   if(!Array.isArray(page)||page.length>VIDEO_PAGE_SIZE)return;
+   raw.push(...page);
+   if(page.length<VIDEO_PAGE_SIZE){complete=true;break;}
+  }
+  if(!complete)return;
+  const incoming=validatedVideos(raw);
   if(incoming===null)return;
   try{localStorage.setItem(VIDEO_CACHE,JSON.stringify(raw));}catch{}
   if(JSON.stringify(incoming)===JSON.stringify(VIDEO_ITEMS))return;
