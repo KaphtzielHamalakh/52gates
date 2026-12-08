@@ -454,5 +454,37 @@ window.WISDOM_VIDEO_SNAPSHOT = [
     "tradition": "Kabbalah",
     "publisher": "Joey Rosenfeld",
     "publisher_url": "https://www.youtube.com/@joro230"
+  },
+  {
+    "video_id": "BwXosKVO2yI",
+    "title": "An Introduction to Non-Duality",
+    "teacher": "Rupert Spira",
+    "tradition": "Vedanta",
+    "publisher": "Rupert Spira",
+    "publisher_url": "https://www.youtube.com/@rupertspira"
+  },
+  {
+    "video_id": "EyiDKqUwW94",
+    "title": "What Prevents Us from Feeling Peace?",
+    "teacher": "Rupert Spira",
+    "tradition": "Vedanta",
+    "publisher": "Rupert Spira",
+    "publisher_url": "https://www.youtube.com/@rupertspira"
+  },
+  {
+    "video_id": "iW9kvq1qeAw",
+    "title": "The Direct Path to Inner Peace and Happiness",
+    "teacher": "Rupert Spira",
+    "tradition": "Vedanta",
+    "publisher": "Rupert Spira",
+    "publisher_url": "https://www.youtube.com/@rupertspira"
+  },
+  {
+    "video_id": "4wWkQl3l0Ek",
+    "title": "Guided Meditation: Let Go of Experience and Recognise the Self",
+    "teacher": "Rupert Spira",
+    "tradition": "Vedanta",
+    "publisher": "Rupert Spira",
+    "publisher_url": "https://www.youtube.com/@rupertspira"
   }
 ];
