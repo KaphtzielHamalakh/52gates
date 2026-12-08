@@ -11,7 +11,7 @@ function validatedVideos(input){
   const id='video-'+r.video_id.toLowerCase();
   if(seen.has(id)||!['title','teacher','tradition','publisher'].every(k=>typeof r[k]==='string'&&r[k].trim()&&r[k].length<=250))return null;
   seen.add(id);
-  keep.push({id,video:r.video_id,author:r.teacher,group:r.tradition,text:r.title,source:r.publisher,kind:'Video teaching',url:'https://www.youtube.com/watch?v='+r.video_id});
+  keep.push({id,video:r.video_id,author:r.teacher,group:r.tradition,text:r.title,source:r.publisher,channel:r.publisher_url,kind:'Video teaching',url:'https://www.youtube.com/watch?v='+r.video_id});
  }
  return keep;
 }
@@ -138,26 +138,71 @@ function videoCard(c,live){
  return slot;
 }
 
-let remainingVideoIDs=[], lastMixedVideo;
+let mixedVideoPool='', mixedVideoDeck=null, lastMixedTeacher;
 const VIDEO_SPACING=6;
+const creatorKey=s=>(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function videoCreator(c){
+ const channel=creatorKey(c.channel), publisher=creatorKey(c.source), teacher=creatorKey(c.author);
+ // Credit the person featured on the card, but treat readings uploaded by
+ // Jayasara as one rotation shelf, even when their featured teachers differ.
+ if([channel,publisher,teacher].some(key=>key.includes('jayasara')||key.includes('jaya sara')))return 'samaneri jayasara';
+ return teacher||channel||publisher||c.id;
+}
+function makeVideoDeck(videos,previousTeacher){
+ const shelves=new Map(), queues=new Map(), lastClip=new Map();
+ for(const clip of videos){
+  const key=videoCreator(clip);
+  if(!shelves.has(key))shelves.set(key,[]);
+  shelves.get(key).push(clip);
+ }
+ let round=[], previous=previousTeacher;
+ return ()=>{
+  if(!shelves.size)return null;
+  if(!round.length){
+   round=shuffled([...shelves.keys()]);
+   if(round.length>1&&round[0]===previous)[round[0],round[1]]=[round[1],round[0]];
+  }
+  const key=round.shift();previous=key;
+  let queue=queues.get(key);
+  if(!queue?.length){
+   queue=shuffled(shelves.get(key));
+   if(queue.length>1&&queue.at(-1).id===lastClip.get(key))
+    [queue[0],queue[queue.length-1]]=[queue[queue.length-1],queue[0]];
+   queues.set(key,queue);
+  }
+  const clip=queue.pop();lastClip.set(key,clip.id);
+  return clip;
+ };
+}
 function mixLibrary(ordered){
  const readings=ordered.filter(c=>!c.video), videos=ordered.filter(c=>c.video);
  if(!videos.length)return readings;
  if(!readings.length)return videos;
- const active=new Map(videos.map(c=>[c.id,c]));
- remainingVideoIDs=remainingVideoIDs.filter(id=>active.has(id));
+ const signature=videos.map(c=>c.id+'='+videoCreator(c)).sort().join('|');
+ if(signature!==mixedVideoPool){
+  mixedVideoPool=signature; mixedVideoDeck=makeVideoDeck(videos,lastMixedTeacher);
+ }
  const result=[];
  for(let i=0;i<readings.length;i++){
    result.push(readings[i]);
    if((i+1)%VIDEO_SPACING!==0)continue;
-   if(!remainingVideoIDs.length){
-    remainingVideoIDs=shuffled(videos).map(c=>c.id);
-    if(remainingVideoIDs.length>1&&remainingVideoIDs[0]===lastMixedVideo)
-     [remainingVideoIDs[0],remainingVideoIDs[1]]=[remainingVideoIDs[1],remainingVideoIDs[0]];
-   }
-   const id=remainingVideoIDs.shift();lastMixedVideo=id;result.push(active.get(id));
+   const clip=mixedVideoDeck();
+   lastMixedTeacher=videoCreator(clip);result.push(clip);
  }
  return result;
+}
+function mixScopedLibrary(items){
+ const clips=items.filter(c=>c.video), readings=items.filter(c=>!c.video);
+ if(!clips.length)return readings;
+ const draw=makeVideoDeck(clips);
+ if(!readings.length)return Array.from({length:clips.length},draw);
+ const out=[];
+ for(let i=0;i<readings.length;i++){
+  out.push(readings[i]);
+  if((i+1)%VIDEO_SPACING===0)out.push(draw());
+ }
+ if(readings.length<VIDEO_SPACING)out.push(draw());
+ return out;
 }
 function balanceCatalog(items){
  const art=[], video=[], byGroup=new Map();
@@ -202,7 +247,7 @@ async function refreshVideoLibrary(){
   for(const item of VIDEO_ITEMS)byId.set(item.id,item);
   renderFilters();
   if(tab==='feed'&&group==='All'&&!$('feedSearch').value.trim()&&window.scrollY<24&&!document.activeElement?.closest('.card')){
-    remainingVideoIDs=[];C=freshOrder(C.map(c=>c.id));rememberOrder(C);renderFeed();
+    C=freshOrder(C.map(c=>c.id));rememberOrder(C);renderFeed();
   }
  }catch{}finally{clearTimeout(timeout);}
 }
@@ -253,14 +298,14 @@ const PROGRESS='stillwater-feed-position-v1';
 let lastRead='', readingOrder=null;
 try{lastRead=localStorage.getItem(PROGRESS)||'';}catch(e){}
 const resumeId=lastRead;
-const ORDER='stillwater-feed-order-v1', RESUME_ORDER='stillwater-resume-order-v1';
+const ORDER='stillwater-feed-order-v1', RESUME_ORDER='stillwater-resume-order-v2';
 function shuffled(items){
  const out=items.slice();
  for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
  return out;
 }
 function previousOrder(storageKey){
- try{const ids=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(ids)?Array.from(new Set(ids)).filter(id=>byId.has(id)):[];}catch(e){return [];}
+ try{const ids=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(ids)?ids.filter(id=>byId.has(id)):[];}catch(e){return [];}
 }
 function rememberOrder(order,storageKey=ORDER){
  try{localStorage.setItem(storageKey,JSON.stringify(order.map(c=>c.id)));}catch(e){}
@@ -330,7 +375,8 @@ let lastFilter;
 function filtered(){
  const q=$('feedSearch').value, base=group==='All'&&!q.trim()?C:catalog;
  if(lastFilter?.base===base&&lastFilter.group===group&&lastFilter.q===q)return lastFilter.result;
- const result=!q.trim()&&group==='All'?base:base.filter(c=>(group==='All'||group===c.group)&&(!q.trim()||matches(c,q)));
+ const matchesScope=group==='All'&&!q.trim()?base:base.filter(c=>(group==='All'||group===c.group)&&(!q.trim()||matches(c,q)));
+ const result=group!=='All'&&!q.trim()?mixScopedLibrary(matchesScope):matchesScope;
  lastFilter={base,group,q,result};return result;
 }
 const glyphs={'All':'≋','Mishnah':'מ','Talmud':'ת','Kabbalah':'✡','Mussar':'מ','Early Buddhism':'◉','Mahāyāna':'✺','Tibetan Buddhism':'❖','Zen':'◯','Sufism':'☾','Vedanta':'ॐ','Poetry':'✒','Modern thinkers':'✦','Looking':'⊙'};
@@ -369,7 +415,7 @@ function renderFilters(){const n=$('filters');n.replaceChildren();for(const type
 function syncFilters(){for(const b of $('filters').children)b.setAttribute('aria-pressed',String(group===b.dataset.group));}
 function endlessFeed(){return !$('feedSearch').value.trim()&&filtered().length>1;}
 function nextCycleBatch(){
- const pool=group==='All'?catalog:filtered();
+ const pool=group==='All'?catalog:catalog.filter(c=>c.group===group);
  if(!pool.length)return;
  if(cycleIndex>=cycleOrder.length){
   const prev=cycleOrder.length?cycleOrder:pool;
@@ -378,7 +424,7 @@ function nextCycleBatch(){
    const avoid=new Set(prev.slice(-batch).map(c=>c.id));
    cycleOrder=mixLibrary([...balanceCatalog(shuffled(pool.filter(c=>!avoid.has(c.id)))),...shuffled(pool.filter(c=>avoid.has(c.id)))]);
   }else{
-   cycleOrder=shuffled(pool);
+   cycleOrder=mixScopedLibrary(shuffled(pool));
   }
   if(cycleOrder.length>1&&cycleOrder[0].id===last){
    const swap=cycleOrder.findIndex(c=>c.id!==last);
