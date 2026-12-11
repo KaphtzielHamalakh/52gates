@@ -138,7 +138,6 @@ function videoCard(c,live){
  return slot;
 }
 
-let mixedVideoPool='', mixedVideoDeck=null, lastMixedTeacher;
 const VIDEO_SPACING=6;
 const creatorKey=s=>(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function videoCreator(c){
@@ -148,61 +147,42 @@ function videoCreator(c){
  if([channel,publisher,teacher].some(key=>key.includes('jayasara')||key.includes('jaya sara')))return 'samaneri jayasara';
  return teacher||channel||publisher||c.id;
 }
-function makeVideoDeck(videos,previousTeacher){
- const shelves=new Map(), queues=new Map(), lastClip=new Map();
- for(const clip of videos){
-  const key=videoCreator(clip);
-  if(!shelves.has(key))shelves.set(key,[]);
-  shelves.get(key).push(clip);
+function mixForDiscovery(pool,recent,scoped=false){
+ const ids=new Set(), fresh=[], familiar=[], freshClips=[], familiarClips=[];
+ for(const c of pool){
+  if(ids.has(c.id))continue;
+  ids.add(c.id);
+  const seen=recent.has(c.id);
+  (c.video?(seen?familiarClips:freshClips):(seen?familiar:fresh)).push(c);
  }
- let round=[], previous=previousTeacher;
- return ()=>{
-  if(!shelves.size)return null;
-  if(!round.length){
-   round=shuffled([...shelves.keys()]);
-   if(round.length>1&&round[0]===previous)[round[0],round[1]]=[round[1],round[0]];
+ const arrange=items=>scoped?shuffled(items):balanceCatalog(shuffled(items));
+ const clips=list=>{
+  const shelves=new Map();
+  for(const clip of shuffled(list)){
+   const key=videoCreator(clip);
+   if(!shelves.has(key))shelves.set(key,[]);
+   shelves.get(key).push(clip);
   }
-  const key=round.shift();previous=key;
-  let queue=queues.get(key);
-  if(!queue?.length){
-   queue=shuffled(shelves.get(key));
-   if(queue.length>1&&queue.at(-1).id===lastClip.get(key))
-    [queue[0],queue[queue.length-1]]=[queue[queue.length-1],queue[0]];
-   queues.set(key,queue);
+  const ordered=[];let previous;
+  while(shelves.size){
+   const keys=shuffled([...shelves.keys()]);
+   if(keys.length>1&&keys[0]===previous)[keys[0],keys[1]]=[keys[1],keys[0]];
+   for(const key of keys){
+    const queue=shelves.get(key);
+    ordered.push(queue.pop());previous=key;
+    if(!queue.length)shelves.delete(key);
+   }
   }
-  const clip=queue.pop();lastClip.set(key,clip.id);
-  return clip;
+  return ordered;
  };
-}
-function mixLibrary(ordered){
- const readings=ordered.filter(c=>!c.video), videos=ordered.filter(c=>c.video);
- if(!videos.length)return readings;
- if(!readings.length)return videos;
- const signature=videos.map(c=>c.id+'='+videoCreator(c)).sort().join('|');
- if(signature!==mixedVideoPool){
-  mixedVideoPool=signature; mixedVideoDeck=makeVideoDeck(videos,lastMixedTeacher);
- }
- const result=[];
- for(let i=0;i<readings.length;i++){
-   result.push(readings[i]);
-   if((i+1)%VIDEO_SPACING!==0)continue;
-   const clip=mixedVideoDeck();
-   lastMixedTeacher=videoCreator(clip);result.push(clip);
- }
- return result;
-}
-function mixScopedLibrary(items){
- const clips=items.filter(c=>c.video), readings=items.filter(c=>!c.video);
- if(!clips.length)return readings;
- const draw=makeVideoDeck(clips);
- if(!readings.length)return Array.from({length:clips.length},draw);
- const out=[];
+ const readings=[...arrange(fresh),...arrange(familiar)];
+ const videos=[...clips(freshClips),...clips(familiarClips)];
+ const out=[];let v=0;
  for(let i=0;i<readings.length;i++){
   out.push(readings[i]);
-  if((i+1)%VIDEO_SPACING===0)out.push(draw());
+  if((i+1)%VIDEO_SPACING===0&&v<videos.length)out.push(videos[v++]);
  }
- if(readings.length<VIDEO_SPACING)out.push(draw());
- return out;
+ return out.concat(videos.slice(v));
 }
 function balanceCatalog(items){
  const art=[], video=[], byGroup=new Map();
@@ -296,6 +276,19 @@ function btn(label,cls,act,k){const n=el('button',cls);n.type='button';if(k)n.in
 let scrollMore, readingObserver, feedFrame=0, cycleOrder=[], cycleIndex=0;
 const PROGRESS='stillwater-feed-position-v1';
 let lastRead='', readingOrder=null;
+const DISCOVERY_HISTORY='wisdom-discovery-recent-v1', HISTORY_MAX=480;
+let discoveryHistory=[];
+try{
+ const stored=JSON.parse(localStorage.getItem(DISCOVERY_HISTORY)||'[]');
+ if(Array.isArray(stored))discoveryHistory=stored.filter(id=>typeof id==='string'&&id.length<200).slice(0,HISTORY_MAX);
+}catch{}
+function rememberDiscovery(ids){
+ if(!ids.length)return;
+ const next=[...new Set([...ids.slice().reverse(),...discoveryHistory])].slice(0,HISTORY_MAX);
+ if(next.length===discoveryHistory.length&&next.every((id,i)=>id===discoveryHistory[i]))return;
+ discoveryHistory=next;
+ try{localStorage.setItem(DISCOVERY_HISTORY,JSON.stringify(next));}catch{}
+}
 try{lastRead=localStorage.getItem(PROGRESS)||'';}catch(e){}
 const resumeId=lastRead;
 const ORDER='stillwater-feed-order-v1', RESUME_ORDER='stillwater-resume-order-v2';
@@ -311,8 +304,7 @@ function rememberOrder(order,storageKey=ORDER){
  try{localStorage.setItem(storageKey,JSON.stringify(order.map(c=>c.id)));}catch(e){}
 }
 function freshOrder(exclude){
- const recent=new Set(exclude.slice(0,batch));
- return mixLibrary([...balanceCatalog(shuffled(catalog.filter(c=>!recent.has(c.id)))),...shuffled(catalog.filter(c=>recent.has(c.id)))]);
+ return mixForDiscovery(catalog,new Set([...discoveryHistory,...exclude.slice(0,batch*3)]));
 }
 const previous=previousOrder(ORDER);
 const resumeOrder=previousOrder(RESUME_ORDER);
@@ -350,7 +342,9 @@ function watchReading(cards){
  if(!readingObserver)readingObserver=new IntersectionObserver(entries=>{
    if(tab!=='feed'||group!=='All'||$('feedSearch').value.trim())return;
    const candidates=entries.filter(e=>e.isIntersecting && e.intersectionRatio>=.62);
-   if(!candidates.length || window.scrollY<150)return;
+   if(!candidates.length)return;
+  rememberDiscovery(candidates.map(e=>e.target.dataset.card).filter(Boolean));
+  if(window.scrollY<150)return;
    const id=candidates.at(-1).target.dataset.card;if(byId.get(id)?.video)return;
    if(id===lastRead)return;
    lastRead=id;try{localStorage.setItem(PROGRESS,id);if(readingOrder!==C){rememberOrder(C,RESUME_ORDER);readingOrder=C;}}catch(e){}
@@ -376,7 +370,7 @@ function filtered(){
  const q=$('feedSearch').value, base=group==='All'&&!q.trim()?C:catalog;
  if(lastFilter?.base===base&&lastFilter.group===group&&lastFilter.q===q)return lastFilter.result;
  const matchesScope=group==='All'&&!q.trim()?base:base.filter(c=>(group==='All'||group===c.group)&&(!q.trim()||matches(c,q)));
- const result=group!=='All'&&!q.trim()?mixScopedLibrary(matchesScope):matchesScope;
+ const result=group!=='All'&&!q.trim()?mixForDiscovery(matchesScope,new Set(discoveryHistory),true):matchesScope;
  lastFilter={base,group,q,result};return result;
 }
 const glyphs={'All':'≋','Mishnah':'מ','Talmud':'ת','Kabbalah':'✡','Mussar':'מ','Early Buddhism':'◉','Mahāyāna':'✺','Tibetan Buddhism':'❖','Zen':'◯','Sufism':'☾','Vedanta':'ॐ','Poetry':'✒','Modern thinkers':'✦','Looking':'⊙'};
@@ -420,12 +414,8 @@ function nextCycleBatch(){
  if(cycleIndex>=cycleOrder.length){
   const prev=cycleOrder.length?cycleOrder:pool;
   const last=prev.at(-1)?.id;
-  if(group==='All'){
-   const avoid=new Set(prev.slice(-batch).map(c=>c.id));
-   cycleOrder=mixLibrary([...balanceCatalog(shuffled(pool.filter(c=>!avoid.has(c.id)))),...shuffled(pool.filter(c=>avoid.has(c.id)))]);
-  }else{
-   cycleOrder=mixScopedLibrary(shuffled(pool));
-  }
+  const avoid=new Set([...discoveryHistory,...prev.slice(-batch*3).map(c=>c.id)]);
+  cycleOrder=mixForDiscovery(pool,avoid,group!=='All');
   if(cycleOrder.length>1&&cycleOrder[0].id===last){
    const swap=cycleOrder.findIndex(c=>c.id!==last);
    if(swap>0)[cycleOrder[0],cycleOrder[swap]]=[cycleOrder[swap],cycleOrder[0]];
@@ -471,7 +461,9 @@ function renderFeed({append=false}={}){
  if(!append){videoReset();readingObserver?.disconnect();root.replaceChildren();cycleOrder=[];cycleIndex=0;}
  showResume();
  const existing=root.children.length;
- const fresh=list.slice(existing,limit).map(c=>card(c));root.append(...fresh);watchReading(fresh);
+ const ready=list.slice(existing,limit);
+ const fresh=ready.map(c=>card(c));root.append(...fresh);watchReading(fresh);
+ if(!append&&tab==='feed'&&group==='All'&&!$('feedSearch').value.trim())rememberDiscovery(ready.map(c=>c.id));
  $('feedLabel').textContent=(group==='All'?'Your feed':group==='Looking'?'Art':group);$('surprise').disabled=!gateCandidates().length;
  end.replaceChildren();
  end.hidden=true;
