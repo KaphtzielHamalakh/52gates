@@ -210,7 +210,7 @@
     "title": "Our real home",
     "text": "Our real home is peace.",
     "author": "Ajahn Chah",
-    "source": "Our Real Home · translated by Thanissaro Bhikkhu · © 2012 Metta Forest Monastery · CC BY-NC 4.0",
+    "source": "Our Real Home · translated by Thanissaro Bhikkhu · © 2011 Metta Forest Monastery · CC BY-NC 4.0",
     "url": "https://accesstoinsight.org/lib/thai/chah/our_real_home",
     "kind": "Quotation"
   }
