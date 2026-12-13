@@ -179,4 +179,40 @@
     "kind": "Reading note"
   }
 ]);
+  // Short attributed excerpts for the noncommercial feed. License: https://creativecommons.org/licenses/by-nc/4.0/
+  window.STILL_CARDS.push(...[
+  {
+    "id": "ws-ajahn-chah-still-water",
+    "group": "Thai Forest Buddhism",
+    "theme": "blue",
+    "title": "Still, flowing water",
+    "text": "If your mind is peaceful, it's like still, flowing water.",
+    "author": "Ajahn Chah",
+    "source": "In Simple Terms · Still, Flowing Water · translated by Thanissaro Bhikkhu · © 2007 Metta Forest Monastery · CC BY-NC 4.0",
+    "url": "https://accesstoinsight.org/lib/thai/chah/insimpleterms",
+    "kind": "Quotation"
+  },
+  {
+    "id": "ws-ajahn-chah-what-you-can-lift",
+    "group": "Thai Forest Buddhism",
+    "theme": "moss",
+    "title": "What you can lift",
+    "text": "Focus for the time being just on the things you can lift.",
+    "author": "Ajahn Chah",
+    "source": "In the Shape of a Circle · translated by Thanissaro Bhikkhu · © 2011 Metta Forest Monastery · CC BY-NC 4.0",
+    "url": "https://accesstoinsight.org/lib/thai/chah/shapeofacircle",
+    "kind": "Quotation"
+  },
+  {
+    "id": "ws-ajahn-chah-real-home",
+    "group": "Thai Forest Buddhism",
+    "theme": "clay",
+    "title": "Our real home",
+    "text": "Our real home is peace.",
+    "author": "Ajahn Chah",
+    "source": "Our Real Home · translated by Thanissaro Bhikkhu · © 2012 Metta Forest Monastery · CC BY-NC 4.0",
+    "url": "https://accesstoinsight.org/lib/thai/chah/our_real_home",
+    "kind": "Quotation"
+  }
+]);
 })();
