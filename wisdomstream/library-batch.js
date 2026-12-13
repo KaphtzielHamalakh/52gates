@@ -110,4 +110,73 @@
  // Add a few discoveries close to the top while keeping the original opening cards and stable IDs.
  window.STILL_CARDS.splice(3,0,...interleaved.slice(0,6));
  window.STILL_CARDS.push(...interleaved.slice(6));
+ // December 13: independently written reading notes; each has a primary-text link.
+ window.STILL_CARDS.push(...[
+  {
+    "id": "ws-20261213-sedaka-acrobats",
+    "group": "Early Buddhism",
+    "theme": "blue",
+    "title": "Two acrobats",
+    "text": "Two acrobats share a bamboo pole. The apprentice sees that each has to keep their own balance for the pair to be safe. The Buddha adds a second kind of care: patience and kindness help protect the people balancing alongside us.",
+    "author": "The Buddha",
+    "source": "Saṃyutta Nikāya 47.19 · At Sedaka",
+    "url": "https://suttacentral.net/sn47.19/en/sujato",
+    "kind": "Reading note"
+  },
+  {
+    "id": "ws-20261213-taanit-reed",
+    "group": "Talmud",
+    "theme": "moss",
+    "title": "Bend like a reed",
+    "text": "After insulting a stranger, Rabbi Elazar has to ask for forgiveness. He comes away praising the reed that bends. The Talmud gives the reed one more distinction: a reed can become the pen that writes a Torah scroll.",
+    "author": "Babylonian Talmud",
+    "source": "Taanit 20b · Rabbi Elazar and the reed",
+    "url": "https://www.sefaria.org/Taanit.20b",
+    "kind": "Reading note"
+  },
+  {
+    "id": "ws-20261213-cook-ding",
+    "group": "Daoism",
+    "theme": "clay",
+    "title": "Cook Ding finds a way through",
+    "text": "Cook Ding keeps his blade sharp by feeling for the natural openings between the joints. At a tricky place he slows down and pays closer attention. Where could you ease up and look for an opening today?",
+    "author": "Zhuangzi",
+    "source": "Zhuangzi · Chapter 3 · Nourishing the Lord of Life",
+    "url": "https://www.columbia.edu/itc/eacp/japanworks/main_pop/ps/ps_china-zhuangzi-caring-for-life.htm",
+    "kind": "Reading note"
+  },
+  {
+    "id": "ws-20261213-seneca-friendship",
+    "group": "Stoicism",
+    "theme": "plum",
+    "title": "Once you call someone a friend",
+    "text": "Seneca asks us to take our time choosing friends. Once you trust someone, let them hear what you actually think about and worry over. Friendship needs that kind of conversation to deepen.",
+    "author": "Seneca",
+    "source": "Moral Letters to Lucilius · Letter 3, §§1–3",
+    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_3",
+    "kind": "Reading note"
+  },
+  {
+    "id": "ws-20261213-bukhari-planting",
+    "group": "Islam",
+    "theme": "moss",
+    "title": "A tree keeps giving",
+    "text": "In a teaching passed down by Anas ibn Mālik, planting a tree or sowing a seed counts as charity whenever a person, bird, or animal eats from it. Some gifts keep reaching others long after you’ve walked away.",
+    "author": "Prophet Muhammad, as narrated by Anas ibn Mālik",
+    "source": "Ṣaḥīḥ al-Bukhārī 2320 · Agriculture",
+    "url": "https://sunnah.com/bukhari/41/1",
+    "kind": "Reading note"
+  },
+  {
+    "id": "ws-20261213-mundaka-birds",
+    "group": "Vedanta",
+    "theme": "blue",
+    "title": "Two birds in one tree",
+    "text": "In the Upanishad’s image, two birds perch in the same tree. One tastes its fruit; its companion watches. Take a moment to notice the difference between being caught up in an experience and being aware of it.",
+    "author": "Muṇḍaka Upaniṣad",
+    "source": "Muṇḍaka Upaniṣad 3.1.1 · The two birds",
+    "url": "https://heritage.iitk.ac.in/MNU/3.1.1",
+    "kind": "Reading note"
+  }
+]);
 })();
