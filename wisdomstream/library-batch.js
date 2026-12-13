@@ -215,4 +215,15 @@
     "kind": "Quotation"
   }
 ]);
+  window.STILL_CARDS.push({
+  "id": "ws-ajahn-chah-let-go-a-little",
+  "group": "Thai Forest Buddhism",
+  "theme": "moss",
+  "title": "Let go a little",
+  "text": "If you let go a little, you will have a little peace. If you let go a lot, you will have a lot of peace.",
+  "author": "Ajahn Chah",
+  "source": "A Still Forest Pool · “Just Let Go,” p. 73 · edited by Jack Kornfield and Paul Breiter",
+  "url": "https://www.abhayagiri.org/media/books/The-Island-Web-2020%20ed..pdf#page=264",
+  "kind": "Quotation"
+});
 })();
