@@ -18,7 +18,19 @@ function validatedVideos(input){
 function readVideoCache(){
  try{const raw=localStorage.getItem(VIDEO_CACHE);return raw===null?null:validatedVideos(JSON.parse(raw));}catch{return null;}
 }
-let VIDEO_ITEMS=readVideoCache()??validatedVideos(window.WISDOM_VIDEO_SNAPSHOT??[])??[];
+// Editorial picks remain available beside the remote catalog and its cache.
+const EDITORIAL_VIDEO_ITEMS=validatedVideos([
+ {"video_id":"XUuAWWfWItY","title":"No Pain, No Gain? Tilopa Says Otherwise","teacher":"Dzongsar Khyentse Rinpoche","tradition":"Tibetan Buddhism","publisher":"Perfect Teacher 上師言教","publisher_url":"https://www.youtube.com/@myperfectteacher"},
+ {"video_id":"Wl4n5ygeiWg","title":"No More Fear of Missing Out","teacher":"Dzongsar Khyentse Rinpoche","tradition":"Tibetan Buddhism","publisher":"Perfect Teacher 上師言教","publisher_url":"https://www.youtube.com/@myperfectteacher"},
+ {"video_id":"-D4RJZytSI8","title":"Buddhism Isn’t About Escaping Life","teacher":"Dzongsar Khyentse Rinpoche","tradition":"Tibetan Buddhism","publisher":"Perfect Teacher 上師言教","publisher_url":"https://www.youtube.com/@myperfectteacher"},
+ {"video_id":"KmZenRHWQbM","title":"One Powerful Thought Before You Say Goodbye","teacher":"Dzongsar Khyentse Rinpoche","tradition":"Tibetan Buddhism","publisher":"Perfect Teacher 上師言教","publisher_url":"https://www.youtube.com/@myperfectteacher"},
+ {"video_id":"MH0elbPmVJI","title":"Confidently Help Others","teacher":"Dzongsar Khyentse Rinpoche","tradition":"Tibetan Buddhism","publisher":"Perfect Teacher 上師言教","publisher_url":"https://www.youtube.com/@myperfectteacher"}
+]);
+function withEditorialVideos(items){
+ const existing=new Set(items.map(item=>item.id));
+ return items.concat(EDITORIAL_VIDEO_ITEMS.filter(item=>!existing.has(item.id)));
+}
+let VIDEO_ITEMS=withEditorialVideos(readVideoCache()??validatedVideos(window.WISDOM_VIDEO_SNAPSHOT??[])??[]);
 const videoSlots=new Set();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let videoFrame=0,videoActive=null,videoRequested=null,apiPromise=null,videoSerial=0;
@@ -218,8 +230,9 @@ async function refreshVideoLibrary(){
    if(page.length<VIDEO_PAGE_SIZE){complete=true;break;}
   }
   if(!complete)return;
-  const incoming=validatedVideos(raw);
-  if(incoming===null)return;
+  const remote=validatedVideos(raw);
+  if(remote===null)return;
+  const incoming=withEditorialVideos(remote);
   try{localStorage.setItem(VIDEO_CACHE,JSON.stringify(raw));}catch{}
   if(JSON.stringify(incoming)===JSON.stringify(VIDEO_ITEMS))return;
   VIDEO_ITEMS=incoming;
